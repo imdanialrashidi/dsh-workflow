@@ -1,12 +1,12 @@
 ---
 name: test-design
-description: "Design focused tests that fail on incorrect behavior and provide meaningful regression evidence."
+description: "Choose cases for unclear coverage, weak assertions or a hard-to-reproduce failure."
 whenToUse: "A change needs new or updated coverage, a failure is not reproducible, or existing tests assert too little or too much."
 ---
 
 # Test design
 
-Start from behavior and failure modes, not from file structure or coverage percentage.
+For a design-only request, propose cases and stop without editing. Add or change tests only within an implementation request.
 
 ## Procedure
 
@@ -19,7 +19,7 @@ Start from behavior and failure modes, not from file structure or coverage perce
 7. Prefer observable outcomes: returned values, persisted state, emitted events, HTTP responses, files, logs, exit codes, and UI state. Avoid asserting private implementation details.
 8. Make the test deterministic. Control time, randomness, ordering, concurrency, and environment. Set explicit timeouts rather than relying on a global default when the operation can hang.
 9. Include at least one negative control for a changed acceptance rule: a case that must fail when the rule is violated.
-10. Where practical, confirm the test fails for the intended reason against the wrong behavior, for example with a temporary mutation in a scratch copy. Never leave the source modified.
+10. When implementing tests, confirm the intended failure against the old behavior where practical. Use an isolated copy for any temporary mutation.
 
 ## Test quality rules
 
@@ -34,6 +34,12 @@ Start from behavior and failure modes, not from file structure or coverage perce
 ## When the suite can pass for the wrong reason
 
 Trace one assertion to the normal entry point and the observable state it reads. For a denied operation, check the protected record, queued work or file as applicable. For a retried operation, check the final effect count. Inspect filter selection, skipped cases, mocks and fixture changes together with the production diff. Compare a regression case on the unchanged base and candidate when safe. Record a missing baseline explicitly.
+
+## Changes that span components or milestones
+
+- Choose a known input and an independently expected final value and effect count. Pair a producer check with a consumer readback. Include versions that can coexist and a delayed, repeated or interrupted operation when relevant. Make a missing field or duplicate observable even when the response succeeds.
+- For a boundary rule, locate the project's dependency check, contract test or linter. Name a violation and the failure it causes. Where authorized, confirm the check catches it in a disposable copy. If enforcement is absent, propose a focused test at the owning boundary.
+- Keep a case for the earlier journey as the next feature lands. Exercise their overlap, such as replaying old records through a new reader. For UI work, separate the observable interaction from visual comparisons.
 
 ## High-risk coverage
 

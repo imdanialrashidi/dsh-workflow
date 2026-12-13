@@ -14,6 +14,13 @@ Own the problem, users, and outcomes. Replace this template; do not keep section
 
 <What should become true for users after this work? State outcomes, not implementation tasks.>
 
+## Main journey
+
+<Who starts where, what they do, what makes this easier than their current approach and what remains true when they return. Include a realistic demonstration and a way to recover after interruption. Mark untested assumptions.>
+
+- Essential for the first useful outcome — <capability and reason>
+- Deferred — <secondary capability and trigger to reconsider>
+
 ## Non-goals
 
 <What is explicitly out of scope? This prevents scope creep and speculative features.>

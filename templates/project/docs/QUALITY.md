@@ -24,6 +24,18 @@ If a command is unavailable in an environment, report the check as blocked with 
 | End-to-end | <user or system flow> | `<path>` | High-risk or cross-cutting change |
 | Manual/runtime | <observable behavior> | `<procedure>` | Behavior not covered above |
 
+## Evidence for the main journey
+
+Keep only applicable rows. Record measured results in the delivery record.
+
+| Dimension | Project-specific acceptance check |
+| --- | --- |
+| Integration | <supported version pairs, fixture, readback location, deadline and expected effect count after replay> |
+| Architecture | <command or check for the invariant in ARCHITECTURE.md and an example it must catch> |
+| Appearance | <supported viewports, content, locale and visual criteria> |
+| Interaction | <completion, keyboard access, interruption and recovery observation> |
+| Performance | <baseline, realistic workload, environment, run count, latency and resource budgets, safety limit> |
+
 ## Risk areas
 
 - `<area>`: `<why it is risky and what evidence is required>`

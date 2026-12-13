@@ -14,7 +14,11 @@ Describe the system as it is, not as it was planned. Keep this document to a map
 
 ## Data flow
 
-<Trace the important paths: request to response, ingestion to storage, UI to API, job to side effect. Name the trust boundaries.>
+<Trace the critical path across trust boundaries from entry point to observable effect. Include consumers outside the build graph.>
+
+| Contract source | Generated output | Direct and asynchronous consumers | Final effect and check |
+| --- | --- | --- | --- |
+| <repository and path> | <artifact> | <locations and owners> | <observable state and check> |
 
 ## Boundaries and dependencies
 
@@ -29,8 +33,7 @@ If the repository enforces these rules mechanically, link the check or configura
 
 State properties that must remain true. Include the failure that would result if broken.
 
-- <Invariant and consequence>
-- <Invariant and consequence>
+- <Rule, example violation and consequence, enforcement point and test>
 
 ## Failure modes
 

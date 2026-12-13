@@ -66,7 +66,7 @@ If subagents are unavailable, perform self-review, state that independent review
 
 Agent authors and agent reviewers can otherwise keep each other busy indefinitely.
 
-- Repair findings in `build`, then rerun the affected verification.
+- A review-only request ends with the report. Within an authorized implementation or hardening task, repair in-scope findings in `build` and rerun affected checks.
 - Re-review only the new diff and its immediate context after fixes.
 - Start with a maximum of **two repair rounds**. If findings remain unresolved after two rounds, stop and reassess with the user: narrow the scope, change the approach, or accept the risk explicitly.
 - Do not reopen a resolved finding unless the fix introduced a new, demonstrated problem.

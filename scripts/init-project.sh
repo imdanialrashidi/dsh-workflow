@@ -9,12 +9,13 @@ source "$SCRIPT_DIR/write-files.bash"
 TEMPLATES="$REPO_ROOT/templates/project"
 
 DRY_RUN=0
+LARGE=0
 TARGET_SET=0
 TARGET_ARG="."
 
 usage() {
   cat <<'EOF'
-Usage: scripts/init-project.sh [--dry-run] [--] [TARGET]
+Usage: scripts/init-project.sh [--large] [--dry-run] [--] [TARGET]
 
 Create the DSH Workflow project entry point and documents in TARGET
 (default: the current directory). TARGET must already exist.
@@ -28,7 +29,8 @@ Creates only when missing:
 
 Existing files are never overwritten. There is no force mode, by design.
 Options:
-  --dry-run   Show what would be created; modify nothing.
+  --large     Also create TARGET/docs/PLAN.md for work across sessions.
+  --dry-run   Preview changes without writing.
   -h, --help  Show this help.
 EOF
 }
@@ -40,6 +42,9 @@ die() {
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --large)
+      LARGE=1
+      ;;
     --dry-run)
       DRY_RUN=1
       ;;
@@ -86,13 +91,10 @@ if [ -L "$TARGET/docs" ] || { [ -e "$TARGET/docs" ] && [ ! -d "$TARGET/docs" ]; 
   die "docs must be a directory inside the selected project: $TARGET/docs"
 fi
 
-for src in \
-  "$TEMPLATES/AGENTS.md" \
-  "$TEMPLATES/docs/PRODUCT.md" \
-  "$TEMPLATES/docs/ARCHITECTURE.md" \
-  "$TEMPLATES/docs/DESIGN.md" \
-  "$TEMPLATES/docs/QUALITY.md"; do
-  [ -f "$src" ] || die "missing template: $src"
+files=(AGENTS.md docs/PRODUCT.md docs/ARCHITECTURE.md docs/DESIGN.md docs/QUALITY.md)
+if [ "$LARGE" -eq 1 ]; then files+=(docs/PLAN.md); fi
+for file in "${files[@]}"; do
+  [ -f "$TEMPLATES/$file" ] || die "missing template: $TEMPLATES/$file"
 done
 
 CREATED=0
@@ -134,11 +136,9 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 
 if [ "$DRY_RUN" -eq 0 ]; then begin_write "$TARGET"; fi
-copy_if_missing "$TEMPLATES/AGENTS.md" "$TARGET/AGENTS.md"
-copy_if_missing "$TEMPLATES/docs/PRODUCT.md" "$TARGET/docs/PRODUCT.md"
-copy_if_missing "$TEMPLATES/docs/ARCHITECTURE.md" "$TARGET/docs/ARCHITECTURE.md"
-copy_if_missing "$TEMPLATES/docs/DESIGN.md" "$TARGET/docs/DESIGN.md"
-copy_if_missing "$TEMPLATES/docs/QUALITY.md" "$TARGET/docs/QUALITY.md"
+for file in "${files[@]}"; do
+  copy_if_missing "$TEMPLATES/$file" "$TARGET/$file"
+done
 
 printf '\n'
 if [ "$DRY_RUN" -eq 1 ]; then

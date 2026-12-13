@@ -23,8 +23,7 @@ function streamResponse(response, model) {
   response.end();
 }
 
-export async function checkSession({ cli, cwd, env, skills, skillName, skillBody, globalText, projectText }) {
-  const taskText = '/' + skillName + ' Inspect the synthetic fixture.';
+export async function checkSession({ cli, cwd, env, skills, taskText, invoked, globalText, projectText, shadowed }) {
   const requests = [];
   const server = createServer(async (request, response) => {
     try {
@@ -54,10 +53,20 @@ export async function checkSession({ cli, cwd, env, skills, skillName, skillBody
     assert.ok(prompt.includes(globalText) && prompt.includes(projectText), 'both instruction layers reach the provider');
     const catalog = prompt.match(/<available_skills>([\s\S]*?)<\/available_skills>/)?.[1];
     assert.ok(catalog, 'skill catalog is present');
-    for (const name of skills) assert.ok(catalog.includes('`' + name + '`'), name + ' in catalog');
-    const invoked = [...prompt.matchAll(/<skill_content name="([^"]+)">([\s\S]*?)<\/skill_content>/g)];
-    assert.deepEqual(invoked.map(match => match[1]), [skillName], 'only the requested skill is invoked');
-    assert.ok(invoked[0][2].includes(skillBody), 'direct /' + skillName + ' input injects the complete skill body');
+    const blocks = [...prompt.matchAll(/<skill_content name="([^"]+)">([\s\S]*?)<\/skill_content>/g)];
+    assert.deepEqual(blocks.map(match => match[1]), invoked, taskText);
+    for (const [name, { description, whenToUse, body }] of skills) {
+      assert.ok(catalog.includes('`' + name + '`: ' + description), name + ' description in catalog');
+      if (whenToUse) assert.ok(!catalog.includes(whenToUse), name + ' metadata outside catalog');
+      const block = blocks.find(match => match[1] === name);
+      if (block) assert.ok(block[2].includes(body), name + ' complete body');
+      else assert.ok(!prompt.includes(body), name + ' absent until requested');
+    }
+    if (shadowed) {
+      assert.ok(!catalog.includes(shadowed.description));
+      assert.ok(!prompt.includes(shadowed.body));
+    }
+    return Buffer.byteLength(prompt);
   } finally {
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));

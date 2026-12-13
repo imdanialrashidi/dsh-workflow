@@ -25,7 +25,8 @@ Own interfaces and behavior. Use this for decisions that a future change must re
 
 ## User experience
 
-<For UI changes: layout, interaction, accessibility, responsive behavior, and the failure states. Link screenshots or prototypes only if they are versioned with the repository.>
+- Visual intent — <primary action, hierarchy, density, typography and layout across supported sizes and locales>
+- Interaction — <feedback, focus, keyboard and touch, motion preferences and recovery without lost work>
 
 ## Security and privacy
 
@@ -37,9 +38,11 @@ Own interfaces and behavior. Use this for decisions that a future change must re
 
 ## Decisions
 
-| Decision | Alternatives considered | Rationale | Date |
+Link existing decision records here or use the table for durable decisions.
+
+| Date and owner | Choice and alternatives | Rationale and cost | Revisit when |
 | --- | --- | --- | --- |
-| <choice> | <alternatives> | <why> | <date> |
+| <date and owner> | <options for the same outcome> | <trade-off and evidence> | <observable trigger> |
 
 ## Related documents
 

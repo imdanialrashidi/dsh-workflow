@@ -221,7 +221,7 @@ install_file() {
 }
 
 
-printf 'DSH Workflow v0.2\n'
+printf 'DSH Workflow v0.4\n'
 printf 'Source: %s\n' "$REPO_ROOT"
 printf 'Target: %s\n\n' "$DSH_ROOT"
 

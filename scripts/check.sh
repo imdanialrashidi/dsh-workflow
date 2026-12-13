@@ -143,6 +143,7 @@ for file in \
   templates/project/docs/PRODUCT.md \
   templates/project/docs/ARCHITECTURE.md \
   templates/project/docs/DESIGN.md \
+  templates/project/docs/PLAN.md \
   templates/project/docs/QUALITY.md \
   scripts/install.sh \
   scripts/init-project.sh \
@@ -172,6 +173,7 @@ for file in \
   templates/project/docs/PRODUCT.md \
   templates/project/docs/ARCHITECTURE.md \
   templates/project/docs/DESIGN.md \
+  templates/project/docs/PLAN.md \
   templates/project/docs/QUALITY.md; do
   require_markdown "$file"
 done
@@ -582,6 +584,54 @@ else
   ok "project initializer rejects a missing target"
 fi
 
+section "Optional multi-session plan"
+if [ ! -e "$PROJECT/docs/PLAN.md" ] && [ "$(find "$PROJECT" -type f | wc -l)" -eq 5 ]; then
+  ok "default project keeps five documents"
+else
+  fail "unexpected default project output"
+fi
+if bash "$INIT_PROJECT" --large --dry-run "$PROJECT" >"$TMP_ROOT/plan-dry.out" \
+  && grep -q '1 would be created, 5 preserved' "$TMP_ROOT/plan-dry.out" \
+  && [ ! -e "$PROJECT/docs/PLAN.md" ]; then
+  ok "large preview reports only the missing plan without writing it"
+else
+  fail "large project preview"
+fi
+if bash "$INIT_PROJECT" "$PROJECT" --large >/dev/null \
+  && cmp -s "$PROJECT/docs/PLAN.md" "$ROOT/templates/project/docs/PLAN.md" \
+  && cmp -s "$TMP_ROOT/project-agents.before" "$PROJECT/AGENTS.md" \
+  && grep -q 'custom quality content' "$PROJECT/docs/QUALITY.md"; then
+  ok "adding a plan preserves customized project documents"
+else
+  fail "large project upgrade"
+fi
+printf 'checkpoint\n' > "$PROJECT/docs/PLAN.md"
+if bash "$INIT_PROJECT" --large -- "$PROJECT" >"$TMP_ROOT/plan-repeat.out" \
+  && grep -q '0 created, 6 preserved' "$TMP_ROOT/plan-repeat.out" \
+  && [ "$(cat "$PROJECT/docs/PLAN.md")" = checkpoint ]; then
+  ok "repeat initialization preserves the active checkpoint"
+else
+  fail "large project repeat"
+fi
+fresh="$TMP_ROOT/new large project"
+mkdir "$fresh"
+if bash "$INIT_PROJECT" --large "$fresh" >"$TMP_ROOT/plan-new.out" \
+  && grep -q '6 created, 0 preserved' "$TMP_ROOT/plan-new.out" \
+  && diff -r "$ROOT/templates/project" "$fresh" >/dev/null; then
+  ok "large project starts with all six templates"
+else
+  fail "fresh large project"
+fi
+plan_link="$TMP_ROOT/linked plan"
+mkdir -p "$plan_link/docs"
+ln -s "$TMP_ROOT/absent-plan" "$plan_link/docs/PLAN.md"
+if bash "$INIT_PROJECT" --large "$plan_link" >/dev/null \
+  && [ -L "$plan_link/docs/PLAN.md" ] && [ ! -e "$TMP_ROOT/absent-plan" ]; then
+  ok "initializer preserves a dangling plan link without writing through it"
+else
+  fail "linked plan destination"
+fi
+
 section "Target boundaries and writer coordination"
 
 # Validate a rejected configuration in isolation, including the exit class.
@@ -614,6 +664,7 @@ linked_project="$TMP_ROOT/linked-project"
 mkdir -p "$linked_project" "$TMP_ROOT/shared-docs"
 ln -s "$TMP_ROOT/shared-docs" "$linked_project/docs"
 reject_target "initializer refuses a linked docs directory" bash "$INIT_PROJECT" "$linked_project"
+reject_target "large initializer refuses a linked docs directory" bash "$INIT_PROJECT" --large "$linked_project"
 if [ ! -e "$linked_project/AGENTS.md" ] && [ -z "$(ls -A "$TMP_ROOT/shared-docs")" ]; then
   ok "initializer validates the document directory before writing"
 else

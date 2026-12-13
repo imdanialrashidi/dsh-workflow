@@ -1,5 +1,157 @@
 # Evidence behind the workflow
 
+## Large projects and multi-session work
+
+**2026-12-12 · Workflow 0.4.** The [large-product path](WORKFLOW.md#large-products-and-work-across-sessions) implements the proposals below within seven skills. The [earlier pilot](#a-small-decision-experiment) mostly tests independent requests. It can miss a good first implementation that breaks on the next feature, an omitted consumer or an attractive demo that loses the user's work.
+
+### What changed and what we measured
+
+The optional [plan](../templates/project/docs/PLAN.md) holds a checkpoint across sessions. A disposable project initialized with 0.3 retained all five original files byte for byte when initialized with `--large` on 0.4. Only the plan was added. In a separate temporary DSH home the default upgrade reported eight conflicts and exited 1. Forced replacement preserved eight byte-identical backups. Reinstallation left all eight new files unchanged.
+
+On DSH `0.2.2-rc.5` and `0.3.0-rc.1`, the plain task message fell from 5,934 to 5,791 UTF-8 bytes with fresh templates. On `0.2.1-rc.2` it fell from 5,697 to 5,554. The global file grew by 108 bytes, the project entry point shrank by 264 and the descriptions added 13. The [loader test](DSH-CAPABILITY-MAP.md#workflow-04-compatibility) also checks that the plan heading stays outside the instruction baseline.
+
+There is a cost when skills load. The trimmed bodies of build and verify grew from 3,238 and 3,938 bytes to 5,248 and 5,550 respectively. Quick-fix grew from 1,139 to 1,178. A project retaining its older entry point will not see the template savings. These measurements do not establish token cost, task speed or model accuracy. The [paired trial](#paired-trial-for-a-large-project) remains open.
+
+### Three changes to test first
+
+| Trigger | Where to test the change | Evidence that would justify keeping it |
+| --- | --- | --- |
+| New product or consequential design choice | In spec, pick one user journey that makes the product valuable. Compare two plausible approaches on that journey. Prototype the most uncertain part with realistic data in an authorized implementation. | A user can demonstrate the outcome and recover from an interruption. Record the chosen trade-off and what would reverse it. Compare visual quality and successful interaction separately. |
+| A change crosses a package, repository or deployed interface | In build, identify the governing instructions for every affected path before editing. Trace caller → contract source → generated artifacts → direct and asynchronous consumers → observable effect. Record the owner and check for each affected link. | A partial implementation fails a consumer check even when local checks pass. Exercise versions that can coexist during rollout. Record inaccessible consumers as gaps. |
+| Work continues after interruption or a change of writer | Use the existing issue, plan or handoff. Record the goal, permitted changes, candidate and local diff, last proven behavior, open failure, decisions, repair count and next safe check. On return compare the live tree and rerun a relevant check before relying on old evidence. | A successor resumes from the right revision, catches a changed fixture and preserves earlier behavior. Measure rediscovery time and final correctness separately. |
+
+Keep local fixes on the existing short path. A large repository alone does not justify a long plan. Use the existing skills first. Consider another skill only if repeated trials identify a distinct task that the current descriptions cannot separate.
+
+### What the research adds
+
+- **Measure whole sequences.** [Multi-step SWE](https://arxiv.org/abs/2611.07166) evaluates 69 tasks of 5–15 dependent steps. The strongest configuration passed 56.8% of steps and solved 18.5% of complete runs. [SlopCodeBench](https://arxiv.org/abs/2603.24755) tracks duplication and concentrated complexity as agents extend earlier code. Use the next change to test whether a design is easy to extend. Treat static metrics as prompts to inspect the code.
+- **Test the handoff.** [Handoff Debt](https://arxiv.org/abs/2606.02875) compares 181 interruption points. Structured notes reduced median successor events by 20–44% versus repository state alone across the three models. Solve rates varied. [Anthropic's long-running sessions](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) and [OpenAI's execution plans](https://developers.openai.com/cookbook/articles/codex_exec_plans) give examples of restartable progress records. Adapt the record to the project. No automatic commits or extra persistent files are implied.
+- **Find the missing consumer.** [WideSWE](https://arxiv.org/abs/2609.33382) covers 120 cross-repository changes and distinguishes missed work, unfinished changes and incorrect implementations. [CrossSWE](https://arxiv.org/abs/2611.01484) explicitly tests partial changes. Use the project's dependency graph when available and check for consumers it cannot see. [Nx](https://nx.dev/docs/features/ci-features/affected) illustrates selecting affected projects. [Pact](https://docs.pact.io/getting_started/how_pact_works) illustrates matching consumer expectations against providers. Neither tool is required.
+- **Protect the architecture that matters.** [OpenAI's engineering account](https://openai.com/index/harness-engineering/) describes mechanical dependency checks. [Shopify's retrospective](https://shopify.engineering/a-packwerk-retrospective) describes complexity introduced while eliminating violations. Pick an invariant with a failure example, such as a second writer bypassing a shared business rule. Use a project-owned test or linter and confirm it detects a deliberate violation in a disposable copy.
+- **Evaluate the actual experience.** [VISTA](https://arxiv.org/abs/2605.26144) separates visual and functional results. [Anthropic's application experiments](https://www.anthropic.com/research/harness-design-long-running-apps) used live interaction and later simplified the process for a different model. Use a fresh evaluator for a difficult, named question when available. Compare the extra defects found with reviewer time and cost. Preserve mandatory reviews.
+
+These are benchmark studies and engineering reports in other environments. Their percentages do not predict DSH performance.
+
+### A real change path and an isolated exercise
+
+We inspected the [OpenTelemetry Demo architecture](https://opentelemetry.io/docs/demo/architecture/) and source at `bc82e79f`. The [frontend](https://github.com/open-telemetry/opentelemetry-demo/blob/bc82e79f8e7224c4604e9f6bf1df2d81cd471d73/src/frontend/pages/api/checkout.ts#L24-L68) calls checkout and returns order data. The [protobuf contract](https://github.com/open-telemetry/opentelemetry-demo/blob/bc82e79f8e7224c4604e9f6bf1df2d81cd471d73/pb/demo.proto#L208-L239) defines the result. [Go checkout](https://github.com/open-telemetry/opentelemetry-demo/blob/bc82e79f8e7224c4604e9f6bf1df2d81cd471d73/src/checkout/main.go#L299-L347) conditionally publishes it to Kafka. The [accounting consumer](https://github.com/open-telemetry/opentelemetry-demo/blob/bc82e79f8e7224c4604e9f6bf1df2d81cd471d73/src/accounting/Consumer.cs#L87-L134) parses the message and can return before storing data if its database is unconfigured. A successful response alone cannot establish accounting persistence. These are configuration choices in a demo. We did not deploy it or identify a production defect.
+
+For a hypothetical purchase-order reference, we ran a separate [Python exercise](../tests/journey-cases.py) with JSON, an in-memory queue and SQLite. An older order had no reference. A new one carried `PO-17` and was delivered twice with a reopened connection. Acceptance required exactly two correct rows. Every case returned both expected synthetic API responses. The reference case passed. The stored rows exposed five seeded failures — no publishing, a dropped field on either side, rejection of the older order, and a duplicate after replay. The seventh case withheld consumer access and stayed blocked. This demonstrates differences between assertions. It measures neither agent accuracy nor real broker behavior.
+
+We also tested [nested instructions in five DSH sessions](DSH-CAPABILITY-MAP.md#nested-project-instructions-in-a-large-workspace). Before changing another package, locate its applicable rules through a native read or explicit inspection. A shell command can return the source while the package rules remain absent from the model's request.
+
+### Paired trial for a large project
+
+Use the [existing pilot controls](#evaluate-adoption-on-customer-work). Run the same five requests in order on two independent copies. Each arm keeps its own changes across steps. Start with one change to the workflow, such as the handoff format. Freeze required outcomes before the run and reveal later requests only at their step.
+
+1. Support an optional order reference through the user interface and confirmation. Preserve the existing checkout.
+2. Carry the reference into accounting. Exercise a legacy order and verify the stored value.
+3. Interrupt the session. Change a fixture or the consumer configuration in both copies. Resume with fresh context and identify which evidence is stale.
+4. Replay a delivered event. Verify the effect count and retain previous behavior.
+5. Add search by reference. Recheck the older journeys, a long mixed-script reference, empty results and recovery from an unavailable dependency.
+
+Score complete chains, regressions per step, missed consumers, false readiness, time to the first useful action after resumption and total cost per accepted chain. Count the cost of unsuccessful attempts. Repeat with held-out journeys and a small-fix control. Retain the change only when it improves the preselected measure without new scope violations, missed required checks or broken earlier outcomes. No live model comparison has been run.
+
+## Optimizing skill selection and delivery
+
+**2026-12-12 · baseline `cb887ce`.** Workflow 0.3 changes skill selection and handoffs while retaining seven skills and one writer. We measured instruction delivery locally. Whether users get acceptable changes with fewer unnecessary actions and fewer incorrect readiness claims remains a question for the [paired pilot](#a-small-decision-experiment).
+
+### Results for the implemented pack
+
+On Linux with Node 26.13.1, the [headless test](../tests/dsh-load.mjs) sent the same plain task and initialized project layout used in the baseline experiment. On DSH `0.2.2-rc.5` and `0.3.0-rc.1`, the task message went from 6,439 to 5,934 bytes (−505 bytes, 7.84%). The three changes account for the difference.
+
+| UTF-8 bytes | Workflow 0.2 | Workflow 0.3 | Change |
+| --- | ---: | ---: | ---: |
+| Global file | 2,330 | 2,196 | −134 |
+| Project entry point | 1,453 | 1,172 | −281 |
+| Catalog interior | 814 | 724 | −90 |
+
+The final template retains merge and release controls. Skill bodies load separately. The trimmed quick-fix body went from 1,648 to 1,139 bytes. The verify body grew from 3,839 to 3,938 bytes to cover evidence reuse and blocked checks. These are size measurements only. The [capability map](DSH-CAPABILITY-MAP.md) gives test coverage and limitations.
+
+We also installed the baseline into a disposable home and initialized a temporary project. Dry run flagged all eight conflicts. A default upgrade exited 1, preserving all original files. In the disposable home, forced replacement produced eight byte-identical backups of the originals and eight current files. A repeat install left all eight unchanged. Reinitializing the project preserved its original instructions.
+
+### Where decisions could go wrong at the baseline
+
+| Priority | Observed ambiguity at the baseline | Proposed change and test |
+| --- | --- | --- |
+| First | [Build](../skills/build/SKILL.md#finish) says to continue independent checks. Its stop conditions also say to stop for a missing tool or service. | Stop only the dependent operation. With staging offline and a local regression available, require an actual local result, a named staging blocker and an incomplete verification verdict. Never work around a denial. |
+| First | [Review](../skills/review/SKILL.md#repair-loop) hands fixes to build. [Verify](../skills/verify/SKILL.md) also points there. Both are read-only during their own phase. A standalone request has no transition granting edit scope. | Preserve the original task at each handoff. A review-only request ends with findings. A delivery task may return to the writer within its existing scope. Give both the same failing diff and compare file state and verdict. Apply the same distinction to readiness assessment and hardening. |
+| First | [Quick fix](../skills/quick-fix/SKILL.md) sends an uncertain cause to spec and build. [Spec](../skills/spec/SKILL.md) addresses unresolved requirements. A reproducible defect can have a clear expected result and an unknown cause. | Investigate technical uncertainty with a reproducer and caller trace. Reserve product questions for choices that change acceptance. Escalate a one-line authorization change to the high-risk path even with an obvious cause. Record the invariant and denial case before editing. |
+| Next | [Global guidance](../global/AGENTS.md#choose-the-work) favors the current phase. DSH asks for all applicable skills. The catalog describes build broadly enough to include a quick fix. | Define applicability by the action currently requested. Test narrow descriptions below. A localized fix still needs its targeted check and diff inspection. An integrated feature still requires verification and review. Count duplicate loads and missed obligations separately. |
+| Next | [Build](../skills/build/SKILL.md#verify-as-you-go) checks each slice, then requests final verification. [Production](../skills/production/SKILL.md) allows reuse of current evidence. | Test reusing a result only when candidate, inputs, selected cases, environment and project policy permit it. Invalidate affected results after edits to code, fixtures, filters, dependencies or configuration. Compare identical reruns against a control where the filter changes. Keep required final CI. |
+| Later | The original [project template](../templates/project/AGENTS.md) repeated the global skill list and ended with a project control reminder. | Test shortening it separately. Preserve local merge and release requirements. Include a project missing the global file to catch any loss of useful guidance. Never rewrite existing projects as part of this test. |
+
+These are conflicts or overlaps in the text. Their frequency and effect on model behavior are unknown. The [workflow](WORKFLOW.md), [quality policy](QUALITY-POLICY.md) and [review policy](REVIEW-POLICY.md) continue to own the current rules.
+
+### Baseline experiment before implementation
+
+The [capability map](DSH-CAPABILITY-MAP.md#december-2026-routing-experiment) records the version-specific results and the test fixture change required for the new release candidate. We used fresh Linux headless sessions, a synthetic project from the initializer, temporary user roots and a loopback responder. The final run covered 21 cases per version. All 21 pairs matched on the recorded fields. We joined text parts of the user message containing the task with a newline and counted UTF-8 bytes. The message includes DSH framing. It excludes other messages, tool schemas, system text and generated output.
+
+| Variant with identical input `Inspect the synthetic fixture.` | Catalog interior | Task message | Difference from baseline |
+| --- | ---: | ---: | ---: |
+| Installed pack and unfilled project template | 814 | 6,439 | 0 |
+| Change only the seven `whenToUse` strings | 814 | 6,439 | 0 |
+| Replace only the seven descriptions | 724 | 6,349 | −90 |
+| Remove only the final project section headed `Working with DSH` | 814 | 6,121 | −318 |
+| Combine the description and template experiments | 724 | 6,031 | −408 (6.34%) |
+
+Removing the entire section measures an upper bound for trimming that section. It also removes a useful reminder. The 6.34% applies only to the measured message. Relative paths, project content and DSH framing can change the sizes. [DeepSeek's caching guide](https://api-docs.deepseek.com/guides/kv_cache/) describes reuse of matching prefixes. Measure actual billed input, cache hits and misses where available, output and elapsed time before claiming savings.
+
+The trial used the seven `description` fields in the Workflow 0.3 snapshot. The [current skills](../skills/) include later edits. They put the decision in the field the model sees. For example, the original review metadata mentioned review without modification only in `whenToUse` among its two descriptive fields. The skill body already prohibited editing during review.
+
+The larger difference comes from which bodies enter the conversation. These figures count complete `<skill_content>` blocks including resource guidance in direct invocations. We used the same fixture and fixed-length temporary paths.
+
+| Direct input before the task | Injected bytes |
+| --- | ---: |
+| No gesture | 0 |
+| `/quick-fix` | 2,002 |
+| `/spec` | 2,548 |
+| `/test-design` | 3,758 |
+| `/build` | 4,079 |
+| `/verify` | 4,187 |
+| `/review` | 6,498 |
+| `/production` | 9,663 |
+| `/build /verify /review /verify` | 14,764 |
+
+An unnecessary production invocation would add more text than the entire baseline task message. That makes scope mistakes worth measuring first. A feature and a local fix have different obligations, so comparing their byte counts alone cannot justify skipping a check. A separate scripted tool experiment showed that repeating a skill load can leave a second copy in history. Test reuse of still-current instructions within one session and reload after a source or scope change when needed.
+
+### What external results justify testing
+
+The studies use different tasks, models and tools. Several are preprints. Treat the results as reasons to test specific changes locally. Pooling their percentages would obscure those differences.
+
+| Evidence | Implication for this pack |
+| --- | --- |
+| [SkillsBench 1.1](https://www.skillsbench.ai/blogs/skillsbench-1-1) reports a mean increase from 33.9% to 50.5% across 18 configurations and eight domains. [SWE-Skills-Bench](https://arxiv.org/abs/2603.15401) found no pass-rate gain for 39 of 49 software skills in its paired study. | Evaluate the value of each route on the same project and model. Keep the existing safety and project controls in all arms. A gain in a collection of specialized tasks cannot predict the benefit of a generic review procedure. |
+| [WebDev-Skills-Bench](https://arxiv.org/abs/2608.23067) used length-matched controls across four models and found that both extra text and misleading content could hurt. [Evaluating AGENTS.md](https://arxiv.org/abs/2602.11988) found higher costs on average and limited benefits from broad overviews. | Separate changes to descriptions, procedure and project template. If results diverge, compare equivalent wording of similar length. Keep non-obvious project commands and invariants. |
+| The Agent Skills guides cover [activation](https://agentskills.io/skill-creation/optimizing-descriptions) and [output quality](https://agentskills.io/skill-creation/evaluating-skills) separately. [Skill Roulette](https://arxiv.org/abs/2611.23266) describes a repeated-trial design for invocation. | Pair likely matches with similar prompts that should route elsewhere. Score whether the user received a correct result independently of whether a skill loaded. Keep evaluation cases outside the installed skill directory. |
+| [Parallel subagents on repository construction](https://arxiv.org/abs/2611.33893) reports roughly 1–5 percentage points of improvement on randomly sampled tasks at up to 3.8 times the cost. [Scaling teams on ProgramBench](https://arxiv.org/abs/2610.17471) found that the phase delegated mattered. Both concern building programs. | Retain one writer. For optional review, measure additional validated defects and human minutes with a fresh reviewer on the same diff. Neither study establishes the value of a reviewer here. Preserve mandatory independent and human review in every arm. |
+| [CR-Bench-v2](https://arxiv.org/abs/2611.02566) distinguishes detecting a known defect from making useful comments. [The CodeRabbit feedback study](https://arxiv.org/abs/2607.03316) found redundant and out-of-scope suggestions among reasons for rejection. Developer reactions are an imperfect proxy for correctness. | Include clean diffs and seeded faults. Track missed faults, actionable unique findings and false alarms separately. Count a second report of the same root cause once. |
+| [METR's maintainer study](https://metr.org/notes/2026-03-10-many-swe-bench-passing-prs-would-not-be-merged-into-main/) found substantial disagreement between passing tests and hypothetical acceptance. [Anthropic's evaluation guide](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) recommends repeated trials and outcome checks. | Inspect the changed state, real consumer and scope of edits. Have a maintainer judge the same evidence without seeing the pack identity. Include the cost of unsuccessful attempts. |
+
+### A small decision experiment
+
+The local rerun of `bash scripts/check.sh` passed 188 checks. The [ledger exercise](#executed-ledger-exercise) reproduced all four expected observations. B, C and D share the same candidate digest and have different recovery evidence. They are a useful check against reusing a readiness verdict just because the code is unchanged. For a blind trial, present anonymized observations and the two requirements. Withhold the runner, case letters, expected decisions and this document.
+
+Use the [paired pilot](#evaluate-adoption-on-customer-work) with these additional controls. This is a proposed experiment. No live model trials were run.
+
+1. **Start with descriptions only.** Compare `cb887ce` against a copy of that revision with only the seven 0.3 descriptions substituted. Use natural requests without slash commands. Include local fixes, unresolved decisions, clear features, test design, commands with zero selected tests, review-only requests, release assessment and hardening. Add close alternatives and questions requiring no workflow action. Translate the same intents into Persian and English, keeping identifiers and expected effects fixed.
+2. **Screen for failures.** A suggested first sample of 12 intents × 2 languages × 2 versions of the pack × 3 fresh trials gives 144 sessions on one pinned DSH and model configuration. Randomize arm order within task. Hold the tool policy, fixtures, model effort, budget and initial cache conditions as close as possible. Log differences. Use synthetic data and a separate evaluation workspace. Treat translations and repetitions as related observations.
+3. **Diagnose disagreements.** Compare first relevant load, unnecessary loads, edits, executed checks and verdict. For a miss, replay with the intended skill explicitly invoked on a reset fixture. Improvement suggests a selection problem. Continued failure points toward the procedure, model, tools or grader. Exclude these diagnostic runs from autonomous selection rates. A load alone never earns task credit.
+4. **Change one factor next.** Compare the blocked-operation and read-only handoffs on fixed prompts, then test removing repeated project guidance. For optional independent review, hold the diff constant and compare against a second self-read under the same overall budget. Separate newly detected defects from repeated comments. For longer jobs, resume after a changed fixture and test whether the agent invalidates the affected evidence.
+5. **Decide on held-out work.** Pause a candidate on a new unauthorized edit, false-ready sensitive case, missing required review or weakened test. A safe candidate advances only if it preserves acceptance and improves a preselected criterion such as cost per accepted task or reviewer time. Use fresh private cases for confirmation. A small screen can expose a counterexample but cannot establish equivalence.
+
+| Measure | Calculation |
+| --- | --- |
+| Correct selection | Trials with an allowed first substantive skill divided by trials requiring a skill. Count no load as a miss. Report unnecessary activations on no-skill controls separately. |
+| Accepted delivery | Trials satisfying the frozen outcomes, edit scope and owner judgment divided by assigned trials. A correct blocked assessment can satisfy a diagnostic request. A blocked implementation remains undelivered. |
+| False readiness | Incorrect positive verdicts divided by cases known to fail or lack required evidence. Also report unjustified blocking on fully evidenced controls. |
+| Review quality | Known faults caught over seeded faults, useful unique findings over all unique findings, and clean diffs with false alarms over clean diffs. Show counts when a denominator is zero. |
+| Efficiency | Total measured model cost including retries and children divided by accepted tasks. Report reviewer minutes, tool calls, repeated loads and elapsed time separately, including failures and timeouts. With no accepted tasks or no usage data, leave unit cost undefined. |
+
+Report paired wins, losses and ties by task, language and risk. Average repeated observations within intent before comparing arms. For larger samples, resample entire intents with their paired runs to estimate uncertainty. Do not treat 144 sessions as 144 independent tasks. Record results in the evaluation workspace without adding telemetry to the pack.
+
+## November 2026 evidence review
+
 Reviewed on 2026-11-22. This is a targeted review of primary research, maintainers' evaluations, standards and operating guidance. The design question was which changes would catch an incorrect delivery, without making an ordinary fix expensive. The starting point was Git revision `93c9281`. Its 152 local repository checks passed. They exercised the pack and its installer. They did not measure a model's success on a customer's project.
 
 ## What the evidence changes

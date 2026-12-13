@@ -1,6 +1,6 @@
 # DSH Workflow
 
-A small, repository-independent coding workflow for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness). Version 0.2 ships seven skills, project templates, a conflict-aware installer and executable checks. It ties each delivery decision to evidence from the reviewed change.
+A small, repository-independent coding workflow for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness). Version 0.4 ships seven skills, project templates, a conflict-aware installer and executable checks. It ties each delivery decision to evidence from the reviewed change.
 
 It is not a plugin, daemon, MCP server, or custom multi-agent framework. It uses DSH's instruction loading, skill discovery, native tools, permissions, and optional subagents.
 
@@ -19,7 +19,7 @@ See [docs/WORKFLOW.md](docs/WORKFLOW.md) for the execution model and [docs/DSH-C
 
 ## Verified DSH integration
 
-The seven installed skills and global/project instruction loading were tested on Linux with DSH `0.2.1-rc.2` and `0.2.2-rc.5`, including explicit `/verify` and `/production` injection in headless sessions. The [capability map](docs/DSH-CAPABILITY-MAP.md) distinguishes these checks from session and model behavior.
+On Linux, DSH `0.2.1-rc.2`, `0.2.2-rc.5` and `0.3.0-rc.1` loaded the global and project instructions and delivered all seven directly invoked skills in headless sessions. See the [capability map](docs/DSH-CAPABILITY-MAP.md#workflow-04-compatibility) for the tested scope.
 
 | Mechanism | Location/behavior |
 | --- | --- |
@@ -91,7 +91,7 @@ bash scripts/install.sh --dry-run
 bash scripts/install.sh
 ```
 
-If a file changed upstream and locally, the default install reports a conflict and preserves your copy. Merge it manually, or use `--force` to replace it with a backup. Remove old backups manually when they are no longer useful.
+The installer treats any differing file as a conflict. An unmodified 0.3 installation will report eight conflicts when upgrading to 0.4 because all seven skills and the global instructions changed. Review the differences and merge customizations manually. Use `--force` only to replace all conflicting files. It backs up each original first. Start a new session afterward. Existing project templates stay untouched.
 
 ## Removal
 
@@ -106,7 +106,7 @@ bash scripts/init-project.sh /path/to/project --dry-run
 bash scripts/init-project.sh /path/to/project
 ```
 
-It creates only:
+The default files are
 
 ```text
 AGENTS.md
@@ -120,9 +120,31 @@ Existing files are preserved. The initializer checks the physical project root a
 
 The project template's `AGENTS.md` points to the other documents; DSH automatically loads the `AGENTS.md`/`CLAUDE.md` instruction chain, not arbitrary files under `docs/`. Do not assume other documents are injected automatically.
 
+### Projects that span sessions
+
+For one active effort, add the optional [plan](templates/project/docs/PLAN.md) alongside the five default files. Run these commands from the workflow checkout. The target directory must already exist.
+
+```sh
+bash scripts/init-project.sh --large --dry-run /path/to/project
+bash scripts/init-project.sh --large /path/to/project
+```
+
+This also works on an initialized project. It preserves existing files, including a partial or customized plan. An older project entry point can link to `docs/PLAN.md` manually. If your team already tracks work elsewhere, use its existing record. DSH needs to read the selected record explicitly. The initializer creates a template once. The writer maintains it within the authorized scope.
+
+For example, use these requests in separate sessions as a feature progresses. The [worked example](docs/WORKFLOW.md#example-of-a-resumable-feature) shows what to carry forward.
+
+```text
+/spec Compare two ways to leave frame-specific video comments offline. Define the first useful journey, recovery and a test for seek accuracy.
+/build Implement the agreed journey and keep docs/PLAN.md current. Preserve online comments and verify the collaborator feed after reconnect.
+/build Resume from docs/PLAN.md. Recheck the clip revision and earlier behavior before implementing the remaining accepted milestones.
+/verify Exercise lost acknowledgements and mobile recovery. Report visual quality, interaction and the final collaborator-visible count separately.
+```
+
 ## Usage
 
-DSH injects the available skills into the session and uses their descriptions to decide when to load one. You can also invoke a skill explicitly:
+To turn a rough idea or an existing draft into a DSH request, attach the [prompting guide](docs/PROMPTING-GUIDE.md) to a writing assistant. It includes a [copyable instruction](docs/PROMPTING-GUIDE.md#writer-instructions), examples for all seven skills and a way to check the result. Paste only the resulting task into DSH.
+
+DSH shows the model a catalog of names and descriptions. The model can load the full instructions for the current action. You can also invoke a skill directly.
 
 ```text
 /quick-fix Fix the null check in the CSV importer.
@@ -134,23 +156,23 @@ DSH injects the available skills into the session and uses their descriptions to
 /production Assess the export worker for release. Check tenant isolation, duplicate delivery and recovery after restart.
 ```
 
-If you prefer natural language, describe the task. The model should load the matching skill when its description applies.
+For a natural-language request, describe the outcome and whether you want a change or an assessment. A standalone review reports defects without editing. A request to implement and review a fix includes in-scope repairs. For direct invocation, separate the skill name from surrounding words and punctuation with spaces.
 
 | Skill | Use when | Main output |
 | --- | --- | --- |
 | `quick-fix` | Small, clear, low-risk fix | Change, targeted check, diff review |
-| `spec` | Requirements or acceptance are unresolved | Outcome, criteria, scope, constraints, verification strategy |
-| `build` | The change is ready to implement | Coherent implementation and updated tests/docs |
-| `verify` | Validation is needed | Executed checks with passed/failed/blocked/unproven/unexecuted statuses |
-| `review` | A diff needs defect review | Evidence-backed findings and a bounded repair loop |
-| `test-design` | Coverage or failure modes need designing | Focused tests with meaningful failure detection |
+| `spec` | Product, acceptance or architecture choices are open | Recommended approach, trade-offs, criteria, scope and checks |
+| `build` | Implement or resume an agreed change | Working milestones, tests, updated docs and a checkpoint when needed |
+| `verify` | Validate a candidate without editing | Check evidence and a pass, fail or incomplete verdict |
+| `review` | Inspect an existing diff | Evidence-backed findings and a review verdict |
+| `test-design` | Coverage or failure modes need designing | Cases that detect realistic faults, implemented only when requested |
 | [`production`](skills/production/SKILL.md) | Prepare a project for production or assess a candidate for release | Evidence-backed readiness verdict, blocking risks, operator and recovery procedure |
 
 A typical normal feature:
 
 1. Define or confirm a few observable acceptance criteria.
 2. Implement the smallest coherent slice.
-3. Run the project's actual checks.
+3. Use current evidence and run missing, affected or explicitly required checks.
 4. Review the diff.
 5. Fix actionable findings, rerun affected checks, and re-review only the new changes.
 
@@ -199,14 +221,16 @@ The check validates:
 - cross-document skill references;
 - the CI workflow's pinned action references, explicit checkout credential policy, read-only permissions and absence of repository secret references;
 - installer help, dry run, installation, idempotence, conflict handling, backups, symlink safety, path override, empty-path rejection, and root-path rejection;
-- project initializer dry run, non-destructive output, repeatability, and missing-target rejection;
+- both initializer modes, additive upgrades, repeatability, preserved plans and rejected targets;
 - that isolated test runs do not modify seeded credentials or profile files.
 
-Run the optional DSH compatibility check against an installation that already contains the DSH npm packages. It loads both instruction files and all seven skill bodies in a temporary home, then starts separate headless sessions. A loopback responder checks the outgoing catalog and the complete `/verify` and `/production` bodies and returns a fixed response. The test uses a synthetic project, a fixture key and no external model.
+Run the optional compatibility check against an existing DSH installation. It checks instruction scope in nested packages and repositories, the optional plan and all seven skill bodies in a temporary home. Separate headless sessions check descriptions, plain input, each direct invocation, repeated gestures, punctuation in Persian input and a project skill overriding the installed copy. A loopback responder returns fixed text. The reported byte count covers the plain task message alone. The test uses a synthetic project, a fixture key and no external model.
 
 ```sh
 node tests/dsh-load.mjs /path/to/directory-containing-node_modules
 ```
+
+Run `python3 tests/journey-cases.py` to compare API replies, events and SQLite readback across seven [synthetic integration cases](docs/RESEARCH.md#a-real-change-path-and-an-isolated-exercise). The fixture checks its expected observations and exits nonzero on disagreement.
 
 To practice applying the production verdicts against executable evidence, run `python3 tests/production-cases.py` with Python 3.7+ and its standard SQLite module. It replays a synthetic charge in fresh processes and performs an isolated restore. The output records observations for a reviewer. The [calibration notes](docs/RESEARCH.md#executed-ledger-exercise) give the expected decisions and scope.
 
@@ -217,7 +241,7 @@ CI is configured to run the shell checks on Ubuntu and macOS. It is intentionall
 | Symptom | Check |
 | --- | --- |
 | Skills do not appear | Confirm `$DSH_HOME/skills/<name>/SKILL.md` exists and the frontmatter `name` matches the directory. Start a new session. A same-name project skill shadows the global one. |
-| `/name` is treated as plain text | The name must be user-invocable (default) and exist in the current workspace catalog. Check the skill root and name. |
+| `/name` is treated as plain text | Check the workspace catalog and user invocation flag. Use a standalone token. Adjacent backticks or punctuation, including a Persian comma, can prevent direct injection. |
 | Global instructions are not applied | Confirm the file is at `$DSH_HOME/AGENTS.md` and DSH is using the same `$DSH_HOME`. Start a new session; global instructions are not watched continuously. |
 | Installer reports a conflict | Your file differs. Review it, merge manually, or use `--force` and restore from the generated backup if needed. |
 | Writer lock exists | Wait for the process using this target. After a crash, confirm that no installer or initializer is active on the target, then remove only the empty `.dsh-workflow-write.lock` with `rmdir` and retry. |
@@ -244,10 +268,10 @@ See [docs/SECURITY.md](docs/SECURITY.md). The workflow does not grant approvals,
 
 ## Status and limitations
 
-- Version 0.2. Linux loader/provider checks cover `0.2.1-rc.2` and `0.2.2-rc.5`. Profile-specific observations remain scoped to the version in the capability map.
+- Workflow 0.4 and the DSH runtime have separate version numbers. The [Linux checks](docs/DSH-CAPABILITY-MAP.md#workflow-04-compatibility) cover local skill discovery, instruction loading and headless requests.
 - DSH is a developer preview; skill paths, defaults, and tool names can change.
-- Both versions delivered the installed instructions, skill catalog and explicitly invoked `/verify` and `/production` bodies to a loopback provider in the headless profile. Autonomous skill selection and decision quality on real projects remain unmeasured.
-- On 2026-11-23, the hosted Ubuntu and macOS jobs each passed all 188 repository checks. DSH headless integration was exercised separately on Linux. [GitHub Actions run 45136810552](https://github.com/imdanialrashidi/dsh-workflow/actions/runs/45136810552)
+- The [size comparison](docs/RESEARCH.md#large-projects-and-multi-session-work) measures the input message on a synthetic project. Autonomous skill selection, decision quality and actual model costs remain unmeasured.
+- On 2026-11-23, the hosted Ubuntu and macOS jobs each passed the earlier 188 repository checks. DSH headless integration was exercised separately on Linux. [GitHub Actions run 45136810552](https://github.com/imdanialrashidi/dsh-workflow/actions/runs/45136810552)
 - WSL and Windows behavior remain unverified.
 - Project acceptance rates, review effort and production outcomes require measurement on representative tasks. The research guide includes a protocol and example graders.
 

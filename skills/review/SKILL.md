@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Review a diff for actionable bugs, regressions, security problems, and contract violations with evidence."
+description: "Inspect a diff for concrete defects without editing. Include the failing scenario and evidence."
 whenToUse: "A change is ready for review, a diff must be assessed before completion, or an existing change is being reviewed without modification."
 ---
 
@@ -12,11 +12,11 @@ Review finds defects. It is not a style pass, a summary of the diff, or an appro
 
 1. Read the actual diff and enough surrounding code to understand the change. Do not review from the commit message, a summary, or the file names alone.
 2. Re-establish the base and head. If the base moved or a merge occurred, read the affected range again.
-3. Read the acceptance criteria, the closest `AGENTS.md`, and the project documents that own the changed behavior. Judge the diff against those requirements, not against memory.
+3. Read the acceptance criteria, the applicable repository and nested instructions, and the project documents that own the changed behavior. Judge the diff against those requirements, not against memory.
 4. Include staged, unstaged and relevant new files for working-tree reviews. Inspect changes that influence the evidence itself (test filters, mocks, CI jobs, instruction files, dependency hooks). Check that the evidence belongs to this revision and covers the real entry point.
 5. Note pre-existing defects separately. Do not attribute them to the author.
 
-Do not modify code during the review phase. If you find a defect, report it; fixes belong to `build`.
+Keep review read-only. For a standalone review, report findings and the verdict, then stop. A finding never expands edit scope.
 
 ## What to look for
 
@@ -30,6 +30,12 @@ Prioritize, in this order:
 6. Explicit project-standard violations that have a material consequence.
 
 Do not report formatting preferences, naming taste, or speculative refactors unless an explicit repository rule requires it or the issue causes a real defect.
+
+## Changes across boundaries
+
+Trace a changed rule through a second caller or writer. Look for an import that bypasses enforcement, diverging copies of an invariant, stale generated clients and omitted consumers. Use an actual sequence, such as an old client retrying during rollout, to demonstrate the consequence. Check the project's architecture tests and whether earlier milestones still work in combination. A metric, a repeated line or a preferred architecture alone cannot establish a defect.
+
+For experience changes, tie findings to the agreed journey, state and viewport. Separate visual judgments from reproduced failures. Flag claims that exceed what the observed interaction or workload supports.
 
 ## Finding standard
 
@@ -64,7 +70,7 @@ Pre-existing: yes | no
 
 ## Independent review and validation
 
-A fresh-context DSH subagent is the preferred independent reviewer when it is available. Use the native `subagent` tool when it starts a fresh child; do not use `subagent_fork` for independence because it inherits completed history. If only a history-seeded child is available, treat the result as assisted self-review, not independent review. Give the child:
+Follow required review policy. For high risk, seek independent review where available. For optional review, delegate only a specific risk that benefits from another perspective. Use a fresh DSH `subagent` for independence. A history-seeded `subagent_fork` counts as assisted self-review. Give the child:
 
 - the repository path, base/head and any uncommitted or new files included in this review;
 - the acceptance criteria and relevant project documents;
@@ -73,13 +79,13 @@ A fresh-context DSH subagent is the preferred independent reviewer when it is av
 
 A fresh child does not see this conversation. Provide all necessary context in the prompt. The start is asynchronous; do not poll it, and collect the completion notice when it settles.
 
-For a high-risk change, or when a reported blocker is uncertain, run a separate validation pass: ask a fresh child or re-read the code yourself with the goal of disproving each finding. Validate only the findings that matter; do not repeat the entire review. Record the validation outcome per finding.
+For high-risk changes and uncertain blocker or major findings, try to disprove each material finding in a separate pass. Re-read the relevant path yourself or ask a fresh reviewer. Record the result per finding without duplicating the full review.
 
 If independent review is unavailable, perform a disciplined self-review and report independent review as **unexecuted**. Do not claim it happened.
 
 ## Repair loop
 
-- Fix findings in `build`, then rerun the affected verification.
+- Only for an authorized implementation or hardening task, return in-scope findings to the primary writer in `build`, then rerun affected checks.
 - Re-review only the new diff and the immediate context of the fix, not the entire previous review.
 - Start with a maximum of **two repair rounds**. If unresolved findings remain after two rounds, stop and reassess the approach with the user: narrow the scope, change the design, or accept the risk explicitly.
 - Never weaken, skip, or delete a test, suppress a finding, or broaden an ignore rule to obtain a clean review.

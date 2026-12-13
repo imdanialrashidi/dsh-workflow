@@ -53,6 +53,10 @@ Select checks by the changed surface and the risk:
 
 Broad suites are useful after focused checks pass, but a broad green run does not excuse an untested acceptance criterion.
 
+### Reusing evidence
+
+An earlier result can satisfy a check when its scope, inputs, environment and candidate still match and the project permits reuse. Cite the original observation. The same commit can have a different local diff, test filter, fixture, dependency set or recovery snapshot. Reassess the affected evidence after each change. Retain the original failure history and honor mandatory fresh runs. The [verify procedure](../skills/verify/SKILL.md#reconcile-earlier-results) covers the decision for each check.
+
 ## Missing prerequisites
 
 When a required tool or service is absent:
